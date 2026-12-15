@@ -1,0 +1,14 @@
+# Copia este fichero como application-local.properties (en esta misma carpeta)
+# y rellena tus valores. application-local.properties no se sube a git.
+#
+# Tambien puedes usar variables de entorno en su lugar:
+#   PULSO_DB_PASSWORD, PULSO_DB_URL, PULSO_DB_USERNAME, PULSO_JWT_SECRET
+
+spring.datasource.url=jdbc:postgresql://localhost:5432/pulso_db
+spring.datasource.password=TU_CONTRASENA_DE_POSTGRES
+
+# Secreto JWT en Base64 (minimo 32 bytes). Genera uno con: openssl rand -base64 48
+app.jwt.secret=
+
+# Escribe tambien en el log los codigos de verificacion
+app.verification.dev-mode=true

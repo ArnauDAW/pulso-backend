@@ -1,0 +1,48 @@
+# Integración continua: compila y pasa los tests en cada push o pull request a main.
+# El test de arranque (PulsoBackendApplicationTests) necesita una base de datos
+# PostgreSQL vacía: Flyway crea el esquema con las migraciones de db/migration.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: pulso_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PULSO_DB_URL: jdbc:postgresql://localhost:5432/pulso_db
+      PULSO_DB_USERNAME: postgres
+      PULSO_DB_PASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Tests
+        run: |
+          chmod +x mvnw
+          ./mvnw -B test
