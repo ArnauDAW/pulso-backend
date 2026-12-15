@@ -113,12 +113,12 @@ public class BookingManager {
      * La disponibilidad (horario de apertura y agenda del monitor) la comprueba PrivateSessionService.
      */
     @Transactional
-    public Booking createPrivateBooking(Long clientId, GymClass gymClass, LocalDateTime startTime,
+    public Booking createPrivateBooking(Long clientId, boolean adminCreated, GymClass gymClass, LocalDateTime startTime,
                                         String coach, String notes) {
         if (startTime == null || !startTime.isAfter(LocalDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige una hora futura");
         }
-        User client = bookableClient(clientId, false);
+        User client = bookableClient(clientId, adminCreated);
         memberships.checkCanBook(client, startTime);
         LocalDateTime endTime = startTime.plusMinutes(gymClass.getDurationMinutes());
         scheduleService.validateSession(startTime, endTime);

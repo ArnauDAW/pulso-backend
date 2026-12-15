@@ -111,6 +111,21 @@ public class BookingController {
         return BookingResponse.fromEntity(booking);
     }
 
+    /** Clase particular apuntada en recepción para un socio, a una hora libre de un monitor. */
+    @PostMapping("/admin/private")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BookingResponse createAdminPrivate(@Valid @RequestBody AdminBookingRequest request,
+                                              Authentication authentication) {
+        requireAdmin(authentication);
+        Booking booking = privateSessions.book(request.clientId(), request.classId(), request.startTime(),
+                request.notes(), true);
+        activityEventService.record("BOOKING_CREATED_IN_PERSON",
+                "Clase particular en recepción para " + booking.getClient().getName() + ": "
+                        + booking.getGymClass().getName() + " con " + booking.getCoach(),
+                booking, getCurrentUser(authentication));
+        return BookingResponse.fromEntity(booking);
+    }
+
     @GetMapping("/my")
     public List<BookingResponse> findMyBookings(Authentication authentication) {
         User currentUser = getCurrentUser(authentication);

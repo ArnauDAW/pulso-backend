@@ -143,6 +143,7 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 | POST | `/api/bookings` | socio: reservar |
 | GET | `/api/bookings/private/activities`, `/api/bookings/private/free?classId=&date=` | público: actividades que se pueden pedir como clase particular (con sus monitores) y horas libres de un día: el gimnasio abre, no está suspendido y algún monitor de esa actividad no da otra clase ni otra particular (cada 30 min, con 2 h de antelación, hasta 21 días) |
 | POST | `/api/bookings/private` | socio: reservar una clase particular a la carta (`classId`, `startTime`, `notes`). Se guarda sin sesión del horario (`private_session`, `coach`); no se cambia de hora, se cancela y se pide otra |
+| POST | `/api/bookings/admin/private` | admin: clase particular apuntada en recepción para un socio (mismo cuerpo que `/api/bookings/admin`). Comprueba igual que el socio que la hora siga libre; el socio puede estar pendiente de activar |
 | PATCH | `/api/bookings/{id}/rating` | socio: valorar una clase hecha |
 | GET | `/api/exercises`, `/api/routines/templates` | público: biblioteca de ejercicios y rutinas del gimnasio |
 | GET/POST | `/api/routines` | socio: sus rutinas / crear una |

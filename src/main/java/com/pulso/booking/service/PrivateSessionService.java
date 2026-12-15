@@ -129,6 +129,12 @@ public class PrivateSessionService {
     /** Reserva la clase particular si esa hora sigue libre. */
     @Transactional
     public Booking book(Long clientId, Long classId, LocalDateTime startTime, String notes) {
+        return book(clientId, classId, startTime, notes, false);
+    }
+
+    /** Igual, pero desde recepción: el socio puede estar aún sin activar. */
+    @Transactional
+    public Booking book(Long clientId, Long classId, LocalDateTime startTime, String notes, boolean adminCreated) {
         if (startTime == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elige la hora");
         }
@@ -137,7 +143,7 @@ public class PrivateSessionService {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Esa hora ya no está libre. Elige otra"));
         GymClass gymClass = classes.findByIdAndActiveTrue(classId).orElseThrow();
-        return bookingManager.createPrivateBooking(clientId, gymClass, startTime, slot.coach(), notes);
+        return bookingManager.createPrivateBooking(clientId, adminCreated, gymClass, startTime, slot.coach(), notes);
     }
 
     /** El monitor no da otra clase ni tiene otra particular entre start y end. */

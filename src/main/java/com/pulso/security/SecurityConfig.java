@@ -122,7 +122,7 @@ public class SecurityConfig {
                                                 // Reservas en recepción: solo administradores
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
-                                                                "/api/bookings/admin")
+                                                                "/api/bookings/admin", "/api/bookings/admin/private")
                                                 .hasRole("ADMIN")
 
                                                 // Clases particulares: ver huecos libres es público; pedirla, solo socios
