@@ -557,7 +557,7 @@ BEGIN
     INSERT INTO activity_events (event_type, description, actor_name, created_at)
     SELECT 'GROUP_CREATED', 'Grupo «' || g.nombre || '» creado: ' ||
            (SELECT COUNT(*) FROM training_group_members WHERE group_id = gid) || ' socios, ' ||
-           (SELECT COUNT(*) FROM bookings WHERE group_id = gid) || ' plazas reservadas hasta el ' || (inicio + g.dias),
+           (SELECT COUNT(*) FROM bookings WHERE group_id = gid) || ' plazas reservadas hasta el ' || to_char(inicio + g.dias, 'DD/MM/YYYY'),
            'Admin PULSO', inicio - 1 + TIME '10:00';
   END LOOP;
 

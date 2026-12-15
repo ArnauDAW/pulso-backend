@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/admin/groups")
 public class TrainingGroupController {
+
+    /** Fechas de la actividad como se leen en España: 31/12/2026. */
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record CreateGroupRequest(
             @NotNull @Size(max = 80) String name,
@@ -58,7 +62,7 @@ public class TrainingGroupController {
     public TrainingGroupService.ScheduleResult create(@Valid @RequestBody CreateGroupRequest request, Authentication auth) {
         var result = service.create(request.name(), request.slotIds(), request.memberIds(), request.startDate(), request.endDate());
         activity.record("GROUP_CREATED", "Grupo «" + result.group().name() + "» creado: " + result.group().members().size()
-                + " socios, " + result.created() + " plazas reservadas hasta el " + result.group().endDate(), null, admin(auth));
+                + " socios, " + result.created() + " plazas reservadas hasta el " + DAY.format(result.group().endDate()), null, admin(auth));
         return result;
     }
 
@@ -67,7 +71,7 @@ public class TrainingGroupController {
                                                       Authentication auth) {
         var result = service.extend(id, request.endDate());
         activity.record("GROUP_EXTENDED", "Grupo «" + result.group().name() + "» ampliado hasta el "
-                + result.group().endDate() + " (" + result.created() + " plazas nuevas)", null, admin(auth));
+                + DAY.format(result.group().endDate()) + " (" + result.created() + " plazas nuevas)", null, admin(auth));
         return result;
     }
 
