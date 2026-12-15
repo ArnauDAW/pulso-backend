@@ -21,7 +21,7 @@ Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway · Spring Data JPA · Sprin
 2. Copia `application-local.properties.example` como `application-local.properties` (está en `.gitignore`):
    pon la contraseña de PostgreSQL y un `PULSO_JWT_SECRET` propio (Base64, mínimo 32 bytes,
    por ejemplo con `openssl rand -base64 48`).
-3. Arranca la API en **http://localhost:8090**. Flyway crea las tablas (`V1__esquema_pulso.sql`, `V2__cuotas.sql`, `V3__cancelacion_tardia.sql`, `V4__clases_suspendidas.sql`, `V5__reservas.sql`, `V6__rutinas.sql`, `V7__acceso_por_correo.sql`, `V8__encuesta_inicial.sql`, `V9__negocio.sql`, `V10__tipo_de_clase_libre.sql`, `V11__formato_de_clase.sql` y `V12__clase_particular.sql`):
+3. Arranca la API en **http://localhost:8090**. Flyway crea las tablas (`V1__esquema_pulso.sql`, `V2__cuotas.sql`, `V3__cancelacion_tardia.sql`, `V4__clases_suspendidas.sql`, `V5__reservas.sql`, `V6__rutinas.sql`, `V7__acceso_por_correo.sql`, `V8__encuesta_inicial.sql`, `V9__negocio.sql`, `V10__tipo_de_clase_libre.sql`, `V11__formato_de_clase.sql`, `V12__clase_particular.sql` y `V13__grupos_de_entreno.sql`):
    ```bash
    ./mvnw spring-boot:run
    ```
@@ -145,6 +145,7 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 | POST | `/api/bookings/private` | socio: reservar una clase particular a la carta (`classId`, `startTime`, `notes`). Se guarda sin sesión del horario (`private_session`, `coach`); no se cambia de hora, se cancela y se pide otra |
 | POST | `/api/bookings/admin/private` | admin: clase particular apuntada en recepción para un socio (mismo cuerpo que `/api/bookings/admin`). Comprueba igual que el socio que la hora siga libre; el socio puede estar pendiente de activar |
 | PATCH | `/api/bookings/{id}/rating` | socio: valorar una clase hecha |
+| PATCH | `/api/bookings/{id}/attendance` | socio: responder a una sesión de su grupo (`{"going": true\|false}`). «No voy» libera la plaza con la regla de las 2 horas; «Al final voy» la recupera si sigue habiendo sitio |
 | GET | `/api/exercises`, `/api/routines/templates` | público: biblioteca de ejercicios y rutinas del gimnasio |
 | GET/POST | `/api/routines` | socio: sus rutinas / crear una |
 | PUT/DELETE | `/api/routines/{id}` | socio: editar o borrar una rutina suya |
@@ -159,6 +160,9 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 | POST | `/api/training/suggestions/apply`, `/dismiss` | socio: aplicar o descartar una sugerencia (`{ key }`) |
 | GET/PUT | `/api/profile/sport` | socio: perfil deportivo (con altura y peso) |
 | POST/PUT/DELETE | `/api/admin/routines/templates` | admin: rutinas del gimnasio |
+| GET/POST | `/api/admin/groups` | admin: grupos de entreno (mismos socios en las mismas sesiones cada semana, máx. 92 días). Al crear se reserva la plaza de cada socio en cada sesión del periodo; las que no caben se saltan y se cuentan (`created`, `skipped`) |
+| POST | `/api/admin/groups/{id}/extend` · `/members` · `/guests` | admin: ampliar el periodo, añadir un socio fijo o apuntar a alguien a una sola sesión (`{userId, startTime}`, quien paga por clase) |
+| DELETE · POST | `/api/admin/groups/{id}/members/{userId}` · `/api/admin/groups/{id}/end` | admin: sacar a un socio o terminar el grupo; sus plazas futuras se liberan sin gastar clase |
 | GET | `/api/admin/recommender/metrics?days=30` | admin |
 | PUT | `/api/admin/recommender/settings` | admin |
 | GET | `/api/admin/recommender/users/{id}?alphaBase=0.3` | admin: explicar a un socio (`alphaBase` opcional: simulación) |
