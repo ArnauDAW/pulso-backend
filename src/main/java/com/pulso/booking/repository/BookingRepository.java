@@ -75,11 +75,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
                                    @Param("statuses") List<BookingStatus> statuses);
 
     /** Reservas activas que se solapan con [from, to) y aún no han empezado (para suspender sesiones). */
-    @EntityGraph(attributePaths = { "client", "gymClass" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "group" })
     List<Booking> findByStatusAndStartTimeLessThanAndEndTimeGreaterThanAndStartTimeGreaterThan(
             BookingStatus status, LocalDateTime to, LocalDateTime from, LocalDateTime now);
 
-    @EntityGraph(attributePaths = { "client", "gymClass", "slot" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "slot", "group" })
     List<Booking> findByStartTimeGreaterThanEqualAndStartTimeLessThan(LocalDateTime from, LocalDateTime to);
 
     /** Fecha de la última clase completada de cada socio: filas [clientId, inicio]. */
@@ -94,13 +94,13 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Long> findClientIdsWithUpcoming(@Param("now") LocalDateTime now,
                                          @Param("statuses") List<BookingStatus> statuses);
 
-    @EntityGraph(attributePaths = { "client", "gymClass", "slot" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "slot", "group" })
     List<Booking> findByClient_IdOrderByStartTimeDesc(Long clientId);
 
-    @EntityGraph(attributePaths = { "client", "gymClass", "slot" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "slot", "group" })
     List<Booking> findAllByOrderByStartTimeAsc();
 
-    @EntityGraph(attributePaths = { "client", "gymClass", "slot" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "slot", "group" })
     @Query("""
             SELECT a FROM Booking a
             WHERE a.status IN :statuses AND a.startTime < :cutoff
@@ -109,7 +109,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findUncompletedBookingsBefore(@Param("cutoff") LocalDateTime cutoff,
                                                         @Param("statuses") List<BookingStatus> statuses);
 
-    @EntityGraph(attributePaths = { "client", "gymClass", "slot" })
+    @EntityGraph(attributePaths = { "client", "gymClass", "slot", "group" })
     Optional<Booking> findWithDetailsById(Long id);
 
     /** Reservas activas futuras de un socio (para marcar las sesiones ya reservadas). */
@@ -130,4 +130,14 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findPrivateOverlapping(@Param("from") LocalDateTime from,
                                          @Param("to") LocalDateTime to,
                                          @Param("statuses") List<BookingStatus> statuses);
+
+    /** Reservas de grupos de entreno desde una fecha (para el resumen de cada grupo). */
+    @EntityGraph(attributePaths = { "client", "group" })
+    List<Booking> findByGroupIsNotNullAndStartTimeAfter(LocalDateTime after);
+
+    /** Reservas futuras de un grupo, de todos o de un socio. */
+    List<Booking> findByGroup_IdAndStatusAndStartTimeAfter(Long groupId, BookingStatus status, LocalDateTime after);
+
+    List<Booking> findByGroup_IdAndClient_IdAndStatusAndStartTimeAfter(Long groupId, Long clientId,
+                                                                      BookingStatus status, LocalDateTime after);
 }

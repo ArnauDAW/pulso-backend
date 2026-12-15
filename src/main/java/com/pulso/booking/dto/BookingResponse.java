@@ -25,7 +25,10 @@ public record BookingResponse(
         Integer rating,
         boolean lateCancellation,
         boolean cancelledByGym,
-        boolean privateSession) {
+        boolean privateSession,
+        Long groupId,
+        String groupName,
+        Boolean attendanceConfirmed) {
 
     public static BookingResponse fromEntity(Booking a) {
         return new BookingResponse(
@@ -47,6 +50,9 @@ public record BookingResponse(
                 a.getRating(),
                 a.isLateCancellation(),
                 a.isCancelledByGym(),
-                a.isPrivateSession());
+                a.isPrivateSession(),
+                a.getGroup() == null ? null : a.getGroup().getId(),
+                a.getGroup() == null ? null : a.getGroup().getName(),
+                a.getAttendanceConfirmed());
     }
 }

@@ -109,6 +109,59 @@ public class BookingManager {
     }
 
     /**
+     * Plaza de un socio de un grupo de entreno en una sesión del horario. Valen las mismas
+     * reglas que en recepción (plazas, cierre, otra clase a la misma hora); no cuenta el
+     * límite del plan porque el grupo lo organiza el gimnasio.
+     */
+    @Transactional
+    public Booking createGroupBooking(com.pulso.group.TrainingGroup group, Long clientId, ClassSlot slot,
+                                      LocalDateTime startTime) {
+        if (!startTime.isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La sesión ya ha empezado");
+        }
+        Booking booking = create(clientId, slot.getGymClass().getId(), startTime, null, true);
+        booking.setGroup(group);
+        return bookingRepository.save(booking);
+    }
+
+    /**
+     * El socio dice si va a una sesión de su grupo. «No voy» libera la plaza (con la misma
+     * regla de 2 horas que cancelar); si cambia de idea y aún hay sitio, la recupera.
+     */
+    @Transactional
+    public Booking answerAttendance(Long bookingId, Long clientId, boolean going) {
+        Booking booking = find(bookingId);
+        if (!booking.getClient().getId().equals(clientId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta reserva no es tuya");
+        }
+        if (booking.getGroup() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo se confirma la asistencia en las sesiones de un grupo");
+        }
+        if (!booking.getStartTime().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La sesión ya ha empezado");
+        }
+        if (!going) {
+            if (booking.getStatus() == BookingStatus.CONFIRMED) {
+                cancelBooking(bookingId, clientId, false);
+            }
+            booking.setAttendanceConfirmed(false);
+            return bookingRepository.save(booking);
+        }
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
+            if (booking.isCancelledByGym()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El gimnasio ha cancelado esta sesión");
+            }
+            validateSession(booking.getSlot(), clientId, booking.getStartTime(), booking.getEndTime(), booking.getId());
+            booking.setStatus(BookingStatus.CONFIRMED);
+            booking.setLateCancellation(false);
+        } else if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta reserva ya está cerrada");
+        }
+        booking.setAttendanceConfirmed(true);
+        return bookingRepository.save(booking);
+    }
+
+    /**
      * Clase particular a la carta: sin sesión del horario, con el monitor que ha quedado libre.
      * La disponibilidad (horario de apertura y agenda del monitor) la comprueba PrivateSessionService.
      */

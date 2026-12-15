@@ -145,6 +145,22 @@ public class BookingController {
         return bookings.stream().map(BookingResponse::fromEntity).toList();
     }
 
+    public record AttendanceRequest(@jakarta.validation.constraints.NotNull Boolean going) {
+    }
+
+    /** El socio dice si va a una sesión de su grupo de entreno. */
+    @PatchMapping("/{id}/attendance")
+    public BookingResponse answerAttendance(@PathVariable Long id, @Valid @RequestBody AttendanceRequest request,
+                                            Authentication authentication) {
+        User currentUser = getCurrentUser(authentication);
+        Booking booking = bookingManager.answerAttendance(id, currentUser.getId(), request.going());
+        activityEventService.record(request.going() ? "GROUP_ATTENDANCE_YES" : "GROUP_ATTENDANCE_NO",
+                currentUser.getName() + (request.going() ? " confirma que va a " : " no irá a ")
+                        + booking.getGymClass().getName() + " con el grupo «" + booking.getGroup().getName() + "»",
+                booking, currentUser);
+        return BookingResponse.fromEntity(booking);
+    }
+
     @PatchMapping("/{id}/cancel")
     public BookingResponse cancel(@PathVariable Long id, Authentication authentication) {
         User currentUser = getCurrentUser(authentication);

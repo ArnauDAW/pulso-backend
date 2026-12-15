@@ -158,7 +158,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 // Valorar una clase: solo el socio
-                                                .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/rating")
+                                                .requestMatchers(HttpMethod.PATCH, "/api/bookings/*/rating", "/api/bookings/*/attendance")
                                                 .hasRole("CLIENT")
 
                                                 // Cancelar o cambiar de sesión: socios o administradores

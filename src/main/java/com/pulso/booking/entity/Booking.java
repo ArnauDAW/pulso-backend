@@ -74,6 +74,15 @@ public class Booking {
     @Column(length = 80)
     private String coach;
 
+    /** Grupo de entreno que hizo la reserva (null si la hizo el socio o recepción). Pocos grupos: EAGER. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "group_id")
+    private com.pulso.group.TrainingGroup group;
+
+    /** Respuesta del socio a una reserva de grupo: null sin responder, true va, false no va. */
+    @Column(name = "attendance_confirmed")
+    private Boolean attendanceConfirmed;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -120,4 +129,9 @@ public class Booking {
     public LocalDateTime getCreatedAt() { return createdAt; }
     /** Solo para pruebas y datos de demo: normalmente lo fija @PrePersist. */
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public com.pulso.group.TrainingGroup getGroup() { return group; }
+    public void setGroup(com.pulso.group.TrainingGroup group) { this.group = group; }
+    public Boolean getAttendanceConfirmed() { return attendanceConfirmed; }
+    public void setAttendanceConfirmed(Boolean attendanceConfirmed) { this.attendanceConfirmed = attendanceConfirmed; }
 }
