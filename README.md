@@ -21,7 +21,7 @@ Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway · Spring Data JPA · Sprin
 2. Copia `application-local.properties.example` como `application-local.properties` (está en `.gitignore`):
    pon la contraseña de PostgreSQL y un `PULSO_JWT_SECRET` propio (Base64, mínimo 32 bytes,
    por ejemplo con `openssl rand -base64 48`).
-3. Arranca la API en **http://localhost:8090**. Flyway crea las tablas (`V1__esquema_pulso.sql`, `V2__cuotas.sql`, `V3__cancelacion_tardia.sql`, `V4__clases_suspendidas.sql`, `V5__reservas.sql`, `V6__rutinas.sql`, `V7__acceso_por_correo.sql`, `V8__encuesta_inicial.sql`, `V9__negocio.sql`, `V10__tipo_de_clase_libre.sql`, `V11__formato_de_clase.sql`, `V12__clase_particular.sql` y `V13__grupos_de_entreno.sql`):
+3. Arranca la API en **http://localhost:8090**. Flyway crea las tablas (`V1__esquema_pulso.sql`, `V2__cuotas.sql`, `V3__cancelacion_tardia.sql`, `V4__clases_suspendidas.sql`, `V5__reservas.sql`, `V6__rutinas.sql`, `V7__acceso_por_correo.sql`, `V8__encuesta_inicial.sql`, `V9__negocio.sql`, `V10__tipo_de_clase_libre.sql`, `V11__formato_de_clase.sql`, `V12__clase_particular.sql`, `V13__grupos_de_entreno.sql` y `V14__lista_de_espera.sql`):
    ```bash
    ./mvnw spring-boot:run
    ```
@@ -166,6 +166,8 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 | GET/POST | `/api/admin/groups` | admin: grupos de entreno (mismos socios en las mismas sesiones cada semana, máx. 92 días). Al crear se reserva la plaza de cada socio en cada sesión del periodo; las que no caben se saltan y se cuentan (`created`, `skipped`) |
 | POST | `/api/admin/groups/{id}/extend` · `/members` · `/guests` | admin: ampliar el periodo, añadir un socio fijo o apuntar a alguien a una sola sesión (`{userId, startTime}`, quien paga por clase) |
 | DELETE · POST | `/api/admin/groups/{id}/members/{userId}` · `/api/admin/groups/{id}/end` | admin: sacar a un socio o terminar el grupo; sus plazas futuras se liberan sin gastar clase |
+| POST · DELETE | `/api/waitlist` · `/api/waitlist/{id}` | socio: apuntarse a la lista de espera de una sesión completa (`{classId, startTime}`; solo con más de 2 h de margen, si su plan le deja reservar y no tiene otra clase a esa hora) o salir. Devuelve su puesto |
+| GET | `/api/waitlist/my` · `/api/admin/waitlist` | socio: sus esperas con el puesto en cada cola / admin: todas las colas de sesiones futuras. Si alguien cancela, dice «No voy» o cambia de hora con más de 2 h, la plaza pasa sola al primero de la cola que pueda reservarla (actividad `WAITLIST_PROMOTED`; quien no puede sale de la lista, `WAITLIST_SKIPPED`) |
 | GET | `/api/admin/recommender/metrics?days=30` | admin |
 | PUT | `/api/admin/recommender/settings` | admin |
 | GET | `/api/admin/recommender/users/{id}?alphaBase=0.3` | admin: explicar a un socio (`alphaBase` opcional: simulación) |

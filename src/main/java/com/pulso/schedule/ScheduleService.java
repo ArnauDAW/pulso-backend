@@ -38,6 +38,7 @@ public class ScheduleService {
     private final ClosedPeriodRepository closedRepository;
     private final BlockedSlotRepository blockedRepository;
     private final BookingRepository bookingRepository;
+    private final com.pulso.waitlist.WaitlistRepository waitlistRepository;
     private final ActivityEventService activity;
 
     public ScheduleService(
@@ -45,12 +46,14 @@ public class ScheduleService {
             ClosedPeriodRepository closedRepository,
             BlockedSlotRepository blockedRepository,
             BookingRepository bookingRepository,
-            ActivityEventService activity) {
+            ActivityEventService activity,
+            com.pulso.waitlist.WaitlistRepository waitlistRepository) {
         this.hoursRepository = hoursRepository;
         this.closedRepository = closedRepository;
         this.blockedRepository = blockedRepository;
         this.bookingRepository = bookingRepository;
         this.activity = activity;
+        this.waitlistRepository = waitlistRepository;
     }
 
     /** Lo que se ha añadido y cuántas reservas se han cancelado por la suspensión. */
@@ -222,6 +225,9 @@ public class ScheduleService {
      * empezado. Se marcan como canceladas por el gimnasio: no cuentan en el plan del socio.
      */
     private int cancelBookingsBetween(LocalDateTime from, LocalDateTime to, String reason) {
+        // Las sesiones suspendidas tampoco tienen lista de espera
+        waitlistRepository.deleteBetween(from, to);
+
         List<Booking> affected = bookingRepository
                 .findByStatusAndStartTimeLessThanAndEndTimeGreaterThanAndStartTimeGreaterThan(
                         BookingStatus.CONFIRMED, to, from, LocalDateTime.now());

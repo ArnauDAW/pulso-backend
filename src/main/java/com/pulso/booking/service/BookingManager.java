@@ -208,6 +208,12 @@ public class BookingManager {
     }
 
     /** Hueco del horario semanal de esa clase en ese día de la semana y a esa hora. */
+    /** La sesión del horario semanal de esa clase a esa hora (lista de espera). */
+    @Transactional(readOnly = true)
+    public ClassSlot slotFor(Long classId, LocalDateTime startTime) {
+        return findSlot(classId, startTime);
+    }
+
     private ClassSlot findSlot(Long classId, LocalDateTime startTime) {
         if (startTime.getSecond() != 0 || startTime.getNano() != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La hora de la sesión no es válida");

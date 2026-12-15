@@ -11,6 +11,7 @@ import com.pulso.booking.entity.BookingStatus;
 import com.pulso.booking.service.BookingManager;
 import com.pulso.booking.service.PrivateSessionService;
 import com.pulso.user.entity.Role;
+import com.pulso.waitlist.WaitlistService;
 import com.pulso.user.entity.User;
 import com.pulso.user.repository.UserRepository;
 
@@ -34,6 +35,7 @@ public class BookingController {
     private final UserRepository userRepository;
     private final ActivityEventService activityEventService;
     private final PrivateSessionService privateSessions;
+    private final WaitlistService waitlist;
 
     /** Petición de clase particular: actividad, hora elegida y notas para el monitor. */
     public record PrivateBookingRequest(
@@ -43,11 +45,20 @@ public class BookingController {
     }
 
     public BookingController(BookingManager bookingManager, UserRepository userRepository,
-                                 ActivityEventService activityEventService, PrivateSessionService privateSessions) {
+                                 ActivityEventService activityEventService, PrivateSessionService privateSessions,
+                                 WaitlistService waitlist) {
         this.bookingManager = bookingManager;
         this.userRepository = userRepository;
         this.activityEventService = activityEventService;
         this.privateSessions = privateSessions;
+        this.waitlist = waitlist;
+    }
+
+    /** Una plaza que queda libre en una sesión del horario pasa al primero de la lista de espera. */
+    private void freeSeat(Booking booking, LocalDateTime startTime) {
+        if (!booking.isPrivateSession()) {
+            waitlist.promoteNext(booking.getGymClass().getId(), startTime);
+        }
     }
 
     /** Actividades que se pueden pedir como clase particular, con sus monitores. */
@@ -88,6 +99,7 @@ public class BookingController {
 
         Booking booking = bookingManager.createBooking(currentUser.getId(), request.classId(),
                 request.startTime(), request.notes());
+        waitlist.removeIfWaiting(currentUser.getId(), request.classId(), request.startTime());
 
         activityEventService.record("BOOKING_CREATED",
                 "Nueva reserva web de " + currentUser.getName() + ": " + booking.getGymClass().getName(),
@@ -103,6 +115,7 @@ public class BookingController {
         requireAdmin(authentication);
         Booking booking = bookingManager.createAdminBooking(request.clientId(), request.classId(),
                 request.startTime(), request.notes());
+        waitlist.removeIfWaiting(request.clientId(), request.classId(), request.startTime());
 
         activityEventService.record("BOOKING_CREATED_IN_PERSON",
                 "Reserva en recepción para " + booking.getClient().getName() + ": " + booking.getGymClass().getName(),
@@ -158,6 +171,9 @@ public class BookingController {
                 currentUser.getName() + (request.going() ? " confirma que va a " : " no irá a ")
                         + booking.getGymClass().getName() + " con el grupo «" + booking.getGroup().getName() + "»",
                 booking, currentUser);
+        if (!request.going()) {
+            freeSeat(booking, booking.getStartTime());
+        }
         return BookingResponse.fromEntity(booking);
     }
 
@@ -169,6 +185,7 @@ public class BookingController {
 
         activityEventService.record(isAdmin ? "BOOKING_CANCELLED_BY_ADMIN" : "BOOKING_CANCELLED_BY_CLIENT",
                 "Reserva #" + booking.getId() + " cancelada", booking, currentUser);
+        freeSeat(booking, booking.getStartTime());
 
         return BookingResponse.fromEntity(booking);
     }
@@ -188,6 +205,7 @@ public class BookingController {
                     "Reserva #" + booking.getId() + " movida al " + booking.getStartTime().toLocalDate()
                             + " a las " + booking.getStartTime().toLocalTime(),
                     booking, currentUser);
+            freeSeat(booking, previousStart);
         }
         return BookingResponse.fromEntity(booking);
     }

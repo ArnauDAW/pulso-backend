@@ -26,7 +26,7 @@ class SuspensionTests {
     private final ClosedPeriodRepository closed = mock(ClosedPeriodRepository.class);
     private final BookingRepository bookings = mock(BookingRepository.class);
     private final ScheduleService service = new ScheduleService(mock(OpeningHoursRepository.class), closed,
-            blocked, bookings, mock(ActivityEventService.class));
+            blocked, bookings, mock(ActivityEventService.class), mock(com.pulso.waitlist.WaitlistRepository.class));
 
     private Booking booking() {
         User client = new User();
