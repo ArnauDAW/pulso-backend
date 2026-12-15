@@ -413,6 +413,8 @@ out.push('\n-- Contadores de las tablas con ids fijos');
 for (const t of ['users', 'gym_classes', 'class_slots', 'bookings', ...training.tables]) {
   out.push(`SELECT setval(pg_get_serial_sequence('${t}', 'id'), (SELECT MAX(id) FROM ${t}));`);
 }
+out.push('\n-- Grupos de entreno de ejemplo (empiezan el día de referencia)');
+out.push(groupsSql(ymd(REF)));
 out.push('COMMIT;');
 
 fs.writeFileSync(path.join(__dirname, 'datos-demo.sql'), out.join('\n') + '\n');
@@ -495,4 +497,80 @@ SELECT * FROM (
 ) e (event_type, description, actor_id, actor_name, booking_id, created_at)
 WHERE e.created_at BETWEEN ${since} AND ${until}
 ORDER BY e.created_at;`;
+}
+
+/**
+ * Dos grupos de entreno de ejemplo que empiezan el día de referencia. Se reservan en SQL
+ * igual que lo hace el servidor: sesión a sesión, sin pasar del aforo ni duplicar a nadie.
+ * Las sesiones de la primera semana ya tienen respuestas (unos van, otros no han dicho nada).
+ */
+function groupsSql(startDate) {
+  return `DO $grupos$
+DECLARE
+  inicio DATE := DATE '${startDate}';
+  g RECORD; s RECORD; dia DATE; socio BIGINT; hora TIMESTAMP; ocupadas INT; gid BIGINT;
+BEGIN
+  FOR g IN SELECT * FROM (VALUES
+      ('Madrugadores HIIT', 'HIIT Express', TIME '07:30', 'ILIMITADO', 6, 29),
+      ('Halterofilia de tarde', 'Halterofilia', TIME '17:00', 'BONO_8', 4, 16)
+    ) AS v(nombre, clase, hora_inicio, plan, socios, dias)
+  LOOP
+    INSERT INTO training_groups (name, start_date, end_date, active, created_at)
+    VALUES (g.nombre, inicio, inicio + g.dias, true, inicio - 1 + TIME '10:00') RETURNING id INTO gid;
+
+    INSERT INTO training_group_slots (group_id, slot_id)
+    SELECT gid, cs.id FROM class_slots cs JOIN gym_classes gc ON gc.id = cs.class_id
+    WHERE gc.name = g.clase AND cs.start_time = g.hora_inicio AND cs.active;
+
+    INSERT INTO training_group_members (group_id, user_id)
+    SELECT gid, u.id FROM users u
+    WHERE u.role = 'CLIENT' AND u.active AND NOT COALESCE(u.blocked, false) AND u.plan = g.plan
+    ORDER BY u.id OFFSET 3 LIMIT g.socios;
+    -- Carlos (cuenta de prueba) entrena con el grupo de halterofilia
+    IF g.clase = 'Halterofilia' THEN
+      INSERT INTO training_group_members (group_id, user_id)
+      SELECT gid, id FROM users WHERE email = 'carlos@pulso.demo';
+    END IF;
+
+    FOR s IN SELECT cs.*, gc.duration_minutes FROM training_group_slots ts
+             JOIN class_slots cs ON cs.id = ts.slot_id JOIN gym_classes gc ON gc.id = cs.class_id
+             WHERE ts.group_id = gid LOOP
+      FOR dia IN SELECT d::date FROM generate_series(inicio, inicio + g.dias, INTERVAL '1 day') d
+                 WHERE EXTRACT(ISODOW FROM d) = s.day_of_week
+                   AND NOT EXISTS (SELECT 1 FROM closed_periods cp
+                                   WHERE d::date BETWEEN cp.start_date AND COALESCE(cp.end_date, cp.start_date)) LOOP
+        hora := dia + s.start_time;
+        FOR socio IN SELECT user_id FROM training_group_members WHERE group_id = gid ORDER BY user_id LOOP
+          SELECT COUNT(*) INTO ocupadas FROM bookings
+          WHERE slot_id = s.id AND start_time = hora AND status <> 'CANCELLED';
+          EXIT WHEN ocupadas >= s.capacity;
+          CONTINUE WHEN EXISTS (SELECT 1 FROM bookings WHERE client_id = socio AND start_time = hora AND status <> 'CANCELLED');
+          INSERT INTO bookings (client_id, class_id, slot_id, start_time, end_time, status, created_at,
+                                late_cancellation, cancelled_by_gym, private_session, group_id, attendance_confirmed)
+          VALUES (socio, s.class_id, s.id, hora, hora + make_interval(mins => s.duration_minutes), 'CONFIRMED',
+                  inicio - 1 + TIME '10:00', false, false, false, gid,
+                  CASE WHEN dia < inicio + 7 AND socio % 3 <> 0 THEN true END);
+        END LOOP;
+      END LOOP;
+    END LOOP;
+
+    INSERT INTO activity_events (event_type, description, actor_name, created_at)
+    SELECT 'GROUP_CREATED', 'Grupo «' || g.nombre || '» creado: ' ||
+           (SELECT COUNT(*) FROM training_group_members WHERE group_id = gid) || ' socios, ' ||
+           (SELECT COUNT(*) FROM bookings WHERE group_id = gid) || ' plazas reservadas hasta el ' || (inicio + g.dias),
+           'Admin PULSO', inicio - 1 + TIME '10:00';
+  END LOOP;
+
+  -- Una persona que paga por clase, apuntada solo a una sesión del grupo de HIIT
+  INSERT INTO bookings (client_id, class_id, slot_id, start_time, end_time, status, created_at,
+                        late_cancellation, cancelled_by_gym, private_session, group_id, attendance_confirmed)
+  SELECT u.id, b.class_id, b.slot_id, b.start_time, b.end_time, 'CONFIRMED', inicio - 1 + TIME '11:00',
+         false, false, false, b.group_id, true
+  FROM (SELECT * FROM bookings WHERE group_id = (SELECT id FROM training_groups WHERE name = 'Madrugadores HIIT')
+        ORDER BY start_time LIMIT 1) b
+  CROSS JOIN LATERAL (SELECT id FROM users WHERE role = 'CLIENT' AND active AND plan = 'PRUEBA'
+                      AND id NOT IN (SELECT client_id FROM bookings WHERE start_time = b.start_time)
+                      ORDER BY id LIMIT 1) u;
+END
+$grupos$;`;
 }

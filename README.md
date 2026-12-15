@@ -39,6 +39,9 @@ Spring Boot 4.1.1 · Java 21 · PostgreSQL · Flyway · Spring Data JPA · Sprin
    la fecha de referencia: **regenera los datos el mismo día de la demo**.
    También rellena el panel «Actividad» con las últimas 3 semanas (reservas, cancelaciones, asistencias,
    valoraciones, cuotas y entrenos), con los mismos textos que guarda el servidor.
+   Y crea dos grupos de entreno que empiezan ese día: «Madrugadores HIIT» (lunes y viernes, 1 mes) y
+   «Halterofilia de tarde» (martes y jueves, hasta fin de mes, con Carlos de socio fijo). Respetan el aforo y los
+   festivos; las sesiones de la primera semana ya tienen respuestas y hay alguien que paga por clase en una sesión.
 
 Tests: `./mvnw test`. `RoutineRecommenderTests` cubre el algoritmo.
 
