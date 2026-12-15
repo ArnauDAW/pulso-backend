@@ -63,6 +63,10 @@ Todas son cuentas de datos inventados, solo para la base local.
 **Correos y códigos.** PULSO no envía correos: al activar una cuenta dada de alta en recepción o al
 recuperar la contraseña, el código de 6 cifras se muestra en pantalla (`demoCode`).
 
+## Producción
+
+Con Docker en un servidor (base de datos, backend, web con HTTPS y copias diarias): [deploy/DESPLIEGUE.md](deploy/DESPLIEGUE.md).
+
 ## Entrenamiento (rutinas y entrenos)
 
 Paquete `com.pulso.training`. Funciona como una app de registro de entrenos:

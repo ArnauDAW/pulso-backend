@@ -1,0 +1,82 @@
+# Producción de PULSO: base de datos, backend y web (Caddy con HTTPS automático).
+#
+# Estructura esperada en el servidor (los dos repositorios uno al lado del otro):
+#   pulso/
+#     pulso-backend/    <- este repositorio (aquí está deploy/)
+#     pulso-frontend/
+#
+# Uso:  cd pulso-backend/deploy && cp .env.example .env  (y rellénalo)
+#       docker compose up -d --build
+# Guía completa: DESPLIEGUE.md
+
+name: pulso
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pulso_db
+      POSTGRES_USER: pulso
+      POSTGRES_PASSWORD: ${PULSO_DB_PASSWORD:?Falta PULSO_DB_PASSWORD en .env}
+      TZ: Europe/Madrid
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulso -d pulso_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PULSO_DB_URL: jdbc:postgresql://db:5432/pulso_db
+      PULSO_DB_USERNAME: pulso
+      PULSO_DB_PASSWORD: ${PULSO_DB_PASSWORD}
+      PULSO_JWT_SECRET: ${PULSO_JWT_SECRET:?Falta PULSO_JWT_SECRET en .env}
+      PULSO_CORS_ORIGINS: https://${PULSO_DOMAIN}
+
+  # Copia de seguridad diaria de la base de datos (ver backup.sh)
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: pulso
+      PGDATABASE: pulso_db
+      PGPASSWORD: ${PULSO_DB_PASSWORD}
+      TZ: Europe/Madrid
+      BACKUP_AT: ${PULSO_BACKUP_AT:-03:30}
+      BACKUP_KEEP_DAYS: ${PULSO_BACKUP_KEEP_DAYS:-14}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ${PULSO_BACKUP_DIR:-./backups}:/backups
+
+  web:
+    build: ${PULSO_FRONTEND_DIR:-../../pulso-frontend}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      PULSO_DOMAIN: ${PULSO_DOMAIN:?Falta PULSO_DOMAIN en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,8 @@
+target/
+.git/
+.github/
+.vscode/
+deploy/
+datos-demo/
+application-local.properties
+*.md
