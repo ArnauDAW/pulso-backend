@@ -10,6 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.pulso.security.RateLimiter;
 import com.pulso.user.dto.ActivateAccountRequest;
+import com.pulso.user.dto.ConfirmEmailRequest;
+import com.pulso.user.dto.RegisterResponse;
 import com.pulso.user.dto.AuthResponse;
 import com.pulso.user.dto.LoginRequest;
 import com.pulso.user.dto.RegisterRequest;
@@ -41,10 +43,10 @@ public class AuthController {
         this.rateLimiter = rateLimiter;
     }
 
-    /** Alta desde la web: crea la cuenta y devuelve la sesión iniciada. */
+    /** Alta desde la web: crea la cuenta y envía el código para confirmar el correo. */
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(
+    public RegisterResponse register(
             @Valid @RequestBody RegisterRequest request,
             HttpServletRequest http) {
         rateLimiter.check("register:" + RateLimiter.clientIp(http), 5, HOUR);
@@ -67,6 +69,16 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La sesión ha caducado");
         }
         return authService.refresh(authentication.getName());
+    }
+
+    /** Confirma el correo de un alta de la web con el código y abre la sesión. */
+    @PostMapping("/confirm-email")
+    public AuthResponse confirmEmail(
+            @Valid @RequestBody ConfirmEmailRequest request,
+            HttpServletRequest http) {
+        rateLimiter.check("activate-ip:" + RateLimiter.clientIp(http), 20, QUARTER_HOUR);
+        rateLimiter.check("activate-email:" + emailKey(request.email()), 10, QUARTER_HOUR);
+        return authService.confirmEmail(request);
     }
 
     /** Crea la contraseña con el código: activa una cuenta de recepción o recupera el acceso. */

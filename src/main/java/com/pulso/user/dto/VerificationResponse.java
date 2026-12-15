@@ -3,7 +3,7 @@ package com.pulso.user.dto;
 import com.pulso.user.verification.VerificationDelivery;
 
 /**
- * @param demoCode código de verificación que la web enseña (en el proyecto no se envían correos)
+ * @param demoCode código que la web enseña en pantalla; nulo cuando el código se ha enviado por correo
  */
 public record VerificationResponse(String message, String demoCode) {
 
@@ -13,7 +13,9 @@ public record VerificationResponse(String message, String demoCode) {
 
     public static VerificationResponse from(VerificationDelivery delivery) {
         return new VerificationResponse(
-                "Te hemos enviado un código al correo. En esta demo se muestra en pantalla.",
+                delivery.demoCode() == null
+                        ? "Te hemos enviado un código de seis cifras al correo. Caduca en 10 minutos."
+                        : "Código generado. En esta demo sin servidor de correo se muestra en pantalla.",
                 delivery.demoCode());
     }
 }

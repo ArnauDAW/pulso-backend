@@ -60,8 +60,10 @@ Se entra con el **correo** y la contraseña (el teléfono es solo un dato de con
 El resto de socios inventados tienen correos `nombre.apellido.ID@pulso.demo` y la contraseña `Demo1234`.
 Todas son cuentas de datos inventados, solo para la base local.
 
-**Correos y códigos.** PULSO no envía correos: al activar una cuenta dada de alta en recepción o al
-recuperar la contraseña, el código de 6 cifras se muestra en pantalla (`demoCode`).
+**Correos y códigos.** Quien se registra en la web no puede entrar hasta confirmar su correo con un código
+de 6 cifras (caduca en 10 minutos, 5 intentos); lo mismo para activar una cuenta de recepción o recuperar
+la contraseña. Con un servidor SMTP configurado (`PULSO_MAIL_HOST`, ver [deploy/DESPLIEGUE.md](deploy/DESPLIEGUE.md))
+el código llega por correo. Sin él, como en la base local, se muestra en pantalla (`demoCode`).
 
 ## Producción
 
@@ -139,7 +141,8 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 
 | Método | Ruta | Quién |
 |---|---|---|
-| POST | `/api/auth/register`, `/api/auth/login` | público: alta (devuelve la sesión) y entrada con correo y contraseña |
+| POST | `/api/auth/register`, `/api/auth/confirm-email` | público: alta (envía un código al correo, sin sesión) y confirmación del correo con ese código (devuelve la sesión) |
+| POST | `/api/auth/login` | público: entrada con correo y contraseña; `428` si el socio aún no ha confirmado su correo |
 | POST | `/api/auth/verification/request`, `/api/auth/activate` | público: pedir un código al correo y crear la contraseña (activar cuenta de recepción o recuperar acceso) |
 | PATCH | `/api/account/profile`, `/api/account/password` | socio: nombre, correo y teléfono; contraseña |
 | GET | `/api/classes` | público: catálogo de clases (crear y editar: solo admin). Cada clase tiene `format` (`GRUPAL`, `REDUCIDO` hasta 8, `PERSONAL` 1–2 personas) y un tipo de la lista o escrito por el admin (`categoryName`) |

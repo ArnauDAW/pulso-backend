@@ -18,9 +18,10 @@ import com.pulso.user.entity.User;
 import com.pulso.user.repository.UserRepository;
 
 /**
- * Códigos de un solo uso enviados al correo: sirven para activar una cuenta dada de alta
- * en recepción y para recuperar la contraseña. PULSO no tiene servidor de correo: el
- * código se devuelve a la web, que lo muestra (modo demo del proyecto).
+ * Códigos de un solo uso enviados al correo: confirman el correo de quien se registra en la
+ * web, activan una cuenta dada de alta en recepción y sirven para recuperar la contraseña.
+ * Con servidor de correo ({@link VerificationMailer}) el código solo viaja por correo; sin él
+ * (demo local) se devuelve a la web, que lo enseña en pantalla.
  */
 @Service
 public class EmailVerificationService {
@@ -33,14 +34,17 @@ public class EmailVerificationService {
     private final boolean devMode;
     private final EmailVerificationRepository repository;
     private final UserRepository userRepository;
+    private final VerificationMailer mailer;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public EmailVerificationService(
             EmailVerificationRepository repository,
             UserRepository userRepository,
+            VerificationMailer mailer,
             @Value("${app.verification.dev-mode:false}") boolean devMode) {
         this.repository = repository;
         this.userRepository = userRepository;
+        this.mailer = mailer;
         this.devMode = devMode;
     }
 
@@ -61,10 +65,17 @@ public class EmailVerificationService {
 
         repository.invalidatePendingByEmail(email);
 
+        // Sin contraseña: alta de recepción. Con contraseña y sin confirmar: alta en la web.
+        VerificationMailer.Purpose purpose = user.getPassword() == null
+                ? VerificationMailer.Purpose.ACTIVATION
+                : !user.isEmailVerified()
+                        ? VerificationMailer.Purpose.EMAIL_CONFIRMATION
+                        : VerificationMailer.Purpose.PASSWORD_RESET;
+
         String code = generateCode();
         EmailVerification verification = new EmailVerification();
         verification.setEmail(email);
-        verification.setPurpose(user.getPassword() == null ? "ACTIVATION" : "PASSWORD_RESET");
+        verification.setPurpose(purpose.name());
         verification.setUsed(false);
         verification.setCodeHash(hashCode(code));
         verification.setExpiresAt(LocalDateTime.now().plusMinutes(EXPIRATION_MINUTES));
@@ -75,6 +86,10 @@ public class EmailVerificationService {
             logger.info("Código de verificación generado para {}", email);
         }
 
+        if (mailer.enabled()) {
+            mailer.send(email, user.getName(), code, EXPIRATION_MINUTES, purpose);
+            return new VerificationDelivery(null);
+        }
         return new VerificationDelivery(code);
     }
 

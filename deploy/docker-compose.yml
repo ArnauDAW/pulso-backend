@@ -40,6 +40,13 @@ services:
       PULSO_DB_PASSWORD: ${PULSO_DB_PASSWORD}
       PULSO_JWT_SECRET: ${PULSO_JWT_SECRET:?Falta PULSO_JWT_SECRET en .env}
       PULSO_CORS_ORIGINS: https://${PULSO_DOMAIN}
+      PULSO_PUBLIC_URL: https://${PULSO_DOMAIN}
+      # Correo para los códigos de verificación (vacío: la web los enseña en pantalla)
+      PULSO_MAIL_HOST: ${PULSO_MAIL_HOST:-}
+      PULSO_MAIL_PORT: ${PULSO_MAIL_PORT:-587}
+      PULSO_MAIL_USERNAME: ${PULSO_MAIL_USERNAME:-}
+      PULSO_MAIL_PASSWORD: ${PULSO_MAIL_PASSWORD:-}
+      PULSO_MAIL_FROM: ${PULSO_MAIL_FROM:-}
 
   # Copia de seguridad diaria de la base de datos (ver backup.sh)
   backup:

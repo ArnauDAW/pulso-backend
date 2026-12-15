@@ -32,6 +32,20 @@ docker compose logs -f backend    # espera a "Started PulsoBackendApplication"
 
 Flyway crea las tablas en el primer arranque.
 
+### Correo para confirmar las cuentas
+
+Quien se registra no entra hasta confirmar su correo con un código. Para que el código llegue por
+correo, rellena en `.env` las variables `PULSO_MAIL_*`. Con Gmail:
+
+1. En la cuenta de Google que enviará los correos, activa la verificación en dos pasos.
+2. Crea una contraseña de aplicación en https://myaccount.google.com/apppasswords (16 letras).
+3. En `.env`: `PULSO_MAIL_HOST=smtp.gmail.com`, `PULSO_MAIL_PORT=587`,
+   `PULSO_MAIL_USERNAME=` la dirección y `PULSO_MAIL_PASSWORD=` la contraseña de aplicación.
+4. `docker compose up -d` para aplicar el cambio.
+
+Google Cloud bloquea el puerto 25, así que usa el 587. Sin estas variables la web enseña el código
+en pantalla (como en local), y cualquiera podría registrarse con un correo inventado.
+
 ## 3. Datos de demostración
 
 Con el backend arrancado una vez:

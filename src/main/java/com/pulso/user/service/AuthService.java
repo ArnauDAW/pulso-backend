@@ -13,8 +13,11 @@ import com.pulso.security.JwtService;
 import com.pulso.user.dto.ActivateAccountRequest;
 import com.pulso.user.dto.AuthResponse;
 import com.pulso.user.dto.ChangePasswordRequest;
+import com.pulso.user.dto.ConfirmEmailRequest;
 import com.pulso.user.dto.LoginRequest;
 import com.pulso.user.dto.RegisterRequest;
+import com.pulso.user.dto.RegisterResponse;
+import com.pulso.user.dto.VerificationResponse;
 import com.pulso.user.dto.UpdateProfileRequest;
 import com.pulso.user.entity.RegistrationSource;
 import com.pulso.user.entity.Role;
@@ -48,18 +51,28 @@ public class AuthService {
         this.dummyPasswordHash = passwordEncoder.encode("pulso-dummy-password");
     }
 
-    /** Alta desde la web: la cuenta queda activa y el socio entra directamente (plan de prueba). */
+    /**
+     * Alta desde la web (plan de prueba). La cuenta no se puede usar hasta confirmar el correo:
+     * se envía un código y la sesión se abre en {@link #confirmEmail}.
+     *
+     * <p>Si el correo ya tiene una cuenta de la web que nunca se confirmó (alguien lo escribió
+     * sin ser suyo, o el socio no terminó el alta), se reutiliza: quien de verdad recibe el
+     * correo puede registrarse igualmente.
+     */
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public RegisterResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
 
-        if (userRepository.existsByEmail(email)) {
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user != null && !isUnconfirmedWebAccount(user)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Ya hay una cuenta con este correo. Inicia sesión o recupera la contraseña.");
         }
 
-        User user = new User();
+        if (user == null) {
+            user = new User();
+        }
         user.setName(request.name().trim());
         user.setEmail(email);
         user.setPhone(normalizePhone(request.phone()));
@@ -69,7 +82,41 @@ public class AuthService {
         user.setPlan(MembershipPlan.PRUEBA);
         user.setEmailVerified(false);
         user.setActive(true);
+        userRepository.save(user);
 
+        VerificationResponse sent = VerificationResponse.from(emailVerificationService.createVerification(email));
+        return new RegisterResponse(email, sent.message(), sent.demoCode());
+    }
+
+    /** Cuenta creada en la web cuyo correo nadie ha confirmado todavía. */
+    private static boolean isUnconfirmedWebAccount(User user) {
+        return user.getRole() == Role.CLIENT
+                && user.getRegistrationSource() == RegistrationSource.WEB
+                && !user.isEmailVerified()
+                && !user.isDeleted()
+                && !user.isBlocked()
+                && user.getPassword() != null;
+    }
+
+    /** Confirma el correo con el código y abre la sesión. */
+    @Transactional
+    public AuthResponse confirmEmail(ConfirmEmailRequest request) {
+        String email = normalizeEmail(request.email());
+
+        User user = userRepository.findByEmail(email)
+                .filter(u -> !u.isDeleted())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "No hay ninguna cuenta con este correo"));
+
+        if (user.isBlocked()) {
+            throw blockedAccount();
+        }
+
+        emailVerificationService.verifyCode(email, request.code());
+
+        user.setEmailVerified(true);
+        user.setActive(true);
         return createResponse(userRepository.save(user));
     }
 
@@ -125,6 +172,14 @@ public class AuthService {
         // Solo se avisa del bloqueo a quien conoce la contraseña.
         if (user.isBlocked()) {
             throw blockedAccount();
+        }
+
+        // Los socios no entran hasta confirmar su correo (alta en la web o correo cambiado).
+        // 428: la web lo distingue del bloqueo (403) y lleva al paso de introducir el código.
+        if (user.getRole() == Role.CLIENT && !user.isEmailVerified()) {
+            throw new ResponseStatusException(
+                    HttpStatus.PRECONDITION_REQUIRED,
+                    "Confirma tu correo para entrar: te enviaremos un código.");
         }
 
         return createResponse(user);
