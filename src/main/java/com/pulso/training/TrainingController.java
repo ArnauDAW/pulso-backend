@@ -242,6 +242,37 @@ public class TrainingController {
         return training.myRoutines(userId);
     }
 
+    /** El gimnasio aplica en la rutina del socio un cambio que le propone el recomendador. */
+    @PostMapping("/api/admin/recommender/users/{userId}/suggestions/apply")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void applyForMember(@PathVariable Long userId, @Valid @RequestBody KeyRequest request) {
+        recommender.apply(userId, request.key(), true);
+    }
+
+    /** El gimnasio descarta un cambio propuesto: no se le vuelve a proponer en 30 días. */
+    @PostMapping("/api/admin/recommender/users/{userId}/suggestions/dismiss")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismissForMember(@PathVariable Long userId, @Valid @RequestBody KeyRequest request) {
+        recommender.dismiss(userId, request.key());
+    }
+
+    /** El gimnasio le pone al socio una rutina del gimnasio, adaptada a su perfil. */
+    @PostMapping("/api/admin/recommender/users/{userId}/routines/from-template/{templateId}")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RoutineDto assignToMember(@PathVariable Long userId, @PathVariable Long templateId,
+                                     @RequestParam(defaultValue = "false") boolean recommended) {
+        RoutineDto copy = training.copyTemplate(templateId, userId, recommender.adaptedTemplate(userId, templateId), true);
+        if (recommended) recommender.recordRoutineAdopted(userId, templateId);
+        return copy;
+    }
+
+    /** Archiva (o recupera) una rutina del socio. */
+    @PatchMapping("/api/admin/recommender/users/{userId}/routines/{routineId}/active")
+    public RoutineDto memberRoutineActive(@PathVariable Long userId, @PathVariable Long routineId,
+                                          @Valid @RequestBody ActiveRequest request) {
+        return training.setActive(routineId, userId, request.active());
+    }
+
     private User me(Authentication auth) {
         if (auth == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Debes iniciar sesión");
         return users.findByEmail(auth.getName())

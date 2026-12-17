@@ -178,6 +178,9 @@ que cambia α base solo para ese socio y marca con ↑/↓ cómo se mueve cada r
 | GET | `/api/admin/recommender/metrics?days=30` | admin |
 | PUT | `/api/admin/recommender/settings` | admin |
 | GET | `/api/admin/recommender/users/{id}?alphaBase=0.3` | admin: explicar a un socio (`alphaBase` opcional: simulación) |
+| POST | `/api/admin/recommender/users/{id}/suggestions/apply`, `/dismiss` | admin: aplicar o descartar en la rutina del socio un cambio propuesto (`{ key }`) |
+| POST | `/api/admin/recommender/users/{id}/routines/from-template/{templateId}?recommended=true` | admin: ponerle al socio una rutina del gimnasio, adaptada a su perfil |
+| PATCH | `/api/admin/recommender/users/{id}/routines/{routineId}/active` | admin: quitar o volver a poner una rutina del socio (`{ active }`) |
 | POST/PUT/DELETE | `/api/admin/schedule/slots` | admin: sesiones semanales (el aforo máximo depende del formato de la clase) |
 | GET | `/api/admin/schedule/occupancy?weeks=4` | admin: ocupación media de cada sesión semanal |
 | GET | `/api/admin/memberships?month=AAAA-MM` | admin: cuotas del mes (cobradas y pendientes) |

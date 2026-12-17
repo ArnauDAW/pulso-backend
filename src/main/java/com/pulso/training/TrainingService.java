@@ -120,6 +120,12 @@ public class TrainingService {
     /** Copia una plantilla del gimnasio en las rutinas del socio. */
     @Transactional
     public RoutineDto copyTemplate(Long templateId, Long userId, ClientProfiler.AdaptedRoutine adapted) {
+        return copyTemplate(templateId, userId, adapted, false);
+    }
+
+    /** Igual, pero byGym=true si se la asigna el gimnasio desde el panel (cambian los textos). */
+    @Transactional
+    public RoutineDto copyTemplate(Long templateId, Long userId, ClientProfiler.AdaptedRoutine adapted, boolean byGym) {
         Routine template = load(templateId);
         if (!template.isTemplate()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Solo se pueden copiar plantillas del gimnasio");
@@ -128,7 +134,8 @@ public class TrainingService {
         boolean already = routines.findByUser_IdOrderByActiveDescUpdatedAtDesc(userId).stream()
                 .anyMatch(r -> r.getTemplate() != null && r.getTemplate().getId().equals(templateId) && r.isActive());
         if (already) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya tienes esta rutina activa");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    byGym ? "Este socio ya tiene esta rutina activa" : "Ya tienes esta rutina activa");
         }
         Routine copy = new Routine();
         copy.setUser(user);
@@ -157,8 +164,9 @@ public class TrainingService {
             }
         }
         Routine saved = routines.save(copy);
-        activity.record("ROUTINE_FROM_TEMPLATE",
-                user.getName() + " ha añadido la rutina del gimnasio «" + template.getName() + "»", null, user);
+        activity.record("ROUTINE_FROM_TEMPLATE", byGym
+                ? "El gimnasio ha asignado a " + user.getName() + " la rutina «" + template.getName() + "»"
+                : user.getName() + " ha añadido la rutina del gimnasio «" + template.getName() + "»", null, user);
         return RoutineDto.from(saved, 0, null, 0);
     }
 

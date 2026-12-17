@@ -191,6 +191,12 @@ public class TrainingRecommendationService {
 
     @Transactional
     public void apply(Long userId, String key) {
+        apply(userId, key, false);
+    }
+
+    /** byGym=true cuando lo aplica el gimnasio desde el panel en nombre del socio. */
+    @Transactional
+    public void apply(Long userId, String key, boolean byGym) {
         Computed c = compute(userId, 20, null);
         Adjustment a = c.result().adjustments().stream().filter(x -> x.key().equals(key)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
@@ -198,7 +204,8 @@ public class TrainingRecommendationService {
         Routine routine = routines.findWithExercisesById(a.routineId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se ha encontrado la rutina"));
         if (routine.getUser() == null || !routine.getUser().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Esta rutina no es tuya");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    byGym ? "Esa rutina no es de este socio" : "Esta rutina no es tuya");
         }
         RoutineModel.Change ch = a.change();
         switch (a.kind()) {
@@ -223,8 +230,10 @@ public class TrainingRecommendationService {
         routines.save(routine);
         User user = routine.getUser();
         save(user, key, a.kind().name(), SuggestionFeedback.Action.APPLIED);
-        activity.record("SUGGESTION_APPLIED", user.getName() + " ha aplicado una sugerencia en «" + routine.getName()
-                + "»: " + a.title(), null, user);
+        activity.record("SUGGESTION_APPLIED", (byGym
+                ? "El gimnasio ha ajustado la rutina «" + routine.getName() + "» de " + user.getName()
+                : user.getName() + " ha aplicado una sugerencia en «" + routine.getName() + "»") + ": " + a.title(),
+                null, user);
     }
 
     @Transactional
